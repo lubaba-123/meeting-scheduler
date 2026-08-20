@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data/dummy_meetings.dart';
 import '../data/meeting_storage.dart';
 import '../models/meeting.dart';
+import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
 
 class CreateMeetingScreen extends StatefulWidget {
@@ -100,6 +101,8 @@ class _CreateMeetingScreenState extends State<CreateMeetingScreen> {
       return;
     }
 
+    Meeting savedMeeting;
+
     if (_isEditing) {
       final meeting = widget.existingMeeting!;
       meeting.title = _titleController.text.trim();
@@ -109,6 +112,7 @@ class _CreateMeetingScreenState extends State<CreateMeetingScreen> {
       meeting.location = _locationController.text.trim();
       meeting.description = _notesController.text.trim();
       meeting.reminder = _reminder;
+      savedMeeting = meeting;
     } else {
       final meeting = Meeting(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -122,9 +126,11 @@ class _CreateMeetingScreenState extends State<CreateMeetingScreen> {
         status: MeetingStatus.upcoming,
       );
       dummyMeetings.add(meeting);
+      savedMeeting = meeting;
     }
 
     await MeetingStorage.save(dummyMeetings);
+    await NotificationService.instance.scheduleForMeeting(savedMeeting);
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

@@ -7,7 +7,6 @@ import 'create_meeting_screen.dart';
 import 'meeting_details_screen.dart';
 import 'meeting_list_screen.dart';
 import 'calendar_screen.dart';
-import '../services/notification_service.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -69,10 +68,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       appBar: AppBar(
         title: const Text('Meeting Scheduler'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_active_outlined),
-            onPressed: () => NotificationService.instance.showTestNotification(),
-          ),
           IconButton(
             icon: const Icon(Icons.calendar_month_outlined),
             onPressed: _openCalendar,
