@@ -36,6 +36,11 @@ class NotificationService {
     );
 
     await _plugin.initialize(settings: settings);
+
+    final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    await androidPlugin?.requestExactAlarmsPermission();
+
     _initialized = true;
   }
 
@@ -44,6 +49,8 @@ class NotificationService {
         AndroidFlutterLocalNotificationsPlugin>();
     if (androidImpl != null) {
       final granted = await androidImpl.requestNotificationsPermission();
+      // ignore: avoid_print
+      print('NOTIF DEBUG: Android permission granted = $granted');
       return granted ?? false;
     }
 
@@ -76,29 +83,46 @@ class NotificationService {
   int _alertId(String meetingId) => (_stableHash(meetingId) & 0x3FFFFFFF) + 1;
 
   Future<void> scheduleForMeeting(Meeting meeting) async {
-    if (!_initialized) return;
+    if (!_initialized) {
+      // ignore: avoid_print
+      print('NOTIF DEBUG: service not initialized, skipping schedule');
+      return;
+    }
 
     await cancelForMeeting(meeting.id);
 
     final now = DateTime.now();
     final reminderTime = meeting.startDateTime.subtract(meeting.reminder.offset);
 
+    // ignore: avoid_print
+    print('NOTIF DEBUG: now=$now, meetingStart=${meeting.startDateTime}, reminderTime=$reminderTime');
+
     if (reminderTime.isAfter(now)) {
+      // ignore: avoid_print
+      print('NOTIF DEBUG: scheduling reminder notification for $reminderTime');
       await _scheduleAt(
         id: _reminderId(meeting.id),
         title: 'Meeting Reminder',
         body: 'Your "${meeting.title}" is starting in ${meeting.reminder.shortLabel}.',
         dateTime: reminderTime,
       );
+    } else {
+      // ignore: avoid_print
+      print('NOTIF DEBUG: reminder time already passed, skipped');
     }
 
     if (meeting.startDateTime.isAfter(now)) {
+      // ignore: avoid_print
+      print('NOTIF DEBUG: scheduling meeting-time alert for ${meeting.startDateTime}');
       await _scheduleAt(
         id: _alertId(meeting.id),
         title: 'Your Meeting Is Starting Now',
         body: meeting.title,
         dateTime: meeting.startDateTime,
       );
+    } else {
+      // ignore: avoid_print
+      print('NOTIF DEBUG: meeting start already passed, skipped');
     }
   }
 
@@ -106,6 +130,32 @@ class NotificationService {
     if (!_initialized) return;
     await _plugin.cancel(id: _reminderId(meetingId));
     await _plugin.cancel(id: _alertId(meetingId));
+  }
+
+  Future<void> showTestNotification() async {
+    const androidDetails = AndroidNotificationDetails(
+      'meeting_reminders_channel',
+      'Meeting Reminders',
+      channelDescription: 'Reminders and alerts for scheduled meetings',
+      importance: Importance.high,
+      priority: Priority.high,
+    );
+    const windowsDetails = WindowsNotificationDetails();
+    const details = NotificationDetails(android: androidDetails, windows: windowsDetails);
+
+    try {
+      await _plugin.show(
+        id: 999999,
+        title: 'Test Notification',
+        body: 'If you can see this, notifications are working!',
+        notificationDetails: details,
+      );
+      // ignore: avoid_print
+      print('NOTIF DEBUG: test notification show() succeeded');
+    } catch (e) {
+      // ignore: avoid_print
+      print('NOTIF DEBUG: test notification FAILED -> $e');
+    }
   }
 
   Future<void> _scheduleAt({
@@ -137,8 +187,11 @@ class NotificationService {
         notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       );
-    } catch (_) {
-      // Scheduling not supported on this platform/configuration; ignore silently.
+      // ignore: avoid_print
+      print('NOTIF DEBUG: successfully scheduled id=$id at $dateTime');
+    } catch (e) {
+      // ignore: avoid_print
+      print('NOTIF DEBUG: FAILED to schedule id=$id -> $e');
     }
   }
 }
